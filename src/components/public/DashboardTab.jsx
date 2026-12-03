@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useCycle } from '../../context/CycleContext';
+import { useCycle, getLocalDateStr, normalizeFlow } from '../../context/CycleContext';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
 import LogModal from './LogModal';
@@ -19,7 +19,12 @@ const QUICK_SYMPTOMS = [
   { id: 'Inchaço', label: 'Inchaço' },
 ];
 
-const FLOWS = ['Nenhum', 'Leve', 'Médio', 'Intenso'];
+const FLOWS = [
+  { id: 'none', label: 'Nenhum' },
+  { id: 'light', label: 'Leve' },
+  { id: 'medium', label: 'Médio' },
+  { id: 'heavy', label: 'Intenso' },
+];
 
 export default function DashboardTab() {
   const { logs, cycleStats, toggleSymptom, setMood, setFlow, selectedDate } = useCycle();
@@ -31,13 +36,14 @@ export default function DashboardTab() {
   const [holdProgress, setHoldProgress] = useState(0);
   const [pressTimer, setPressTimer] = useState(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateStr();
   const todayLog = logs[todayStr] || {
     flow: 'none',
     mood: '',
     symptoms: [],
     notes: ''
   };
+  const activeFlow = normalizeFlow(todayLog.flow);
 
   const handleStartHold = () => {
     let progress = 0;
@@ -308,20 +314,19 @@ export default function DashboardTab() {
           </span>
           <div className="flex items-center gap-2">
             {FLOWS.map(f => {
-              const val = f.toLowerCase();
-              const isSelected = todayLog.flow?.toLowerCase() === val;
+              const isSelected = activeFlow === f.id;
               return (
                 <button
-                  key={f}
+                  key={f.id}
                   type="button"
-                  onClick={() => setFlow(todayStr, val)}
+                  onClick={() => setFlow(todayStr, f.id)}
                   className={`flex-1 min-h-[42px] py-2 rounded-2xl text-xs text-center active:scale-95 transition-all shadow-2xs ${
                     isSelected
                       ? 'bg-[#7e001d] text-white font-bold'
                       : 'bg-white text-[#5a4040] font-semibold hover:bg-[#fff0f2]'
                   }`}
                 >
-                  {f}
+                  {f.label}
                 </button>
               );
             })}

@@ -19,7 +19,9 @@ import {
   query, 
   orderBy, 
   serverTimestamp,
-  increment
+  increment,
+  arrayUnion,
+  arrayRemove
 } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -322,7 +324,8 @@ export const dataService = {
     const newPost = {
       ...postData,
       createdAt: new Date().toISOString(),
-      likes: 0
+      likes: 0,
+      likedBy: []
     };
 
     if (db) {
@@ -346,25 +349,40 @@ export const dataService = {
     return postWithId;
   },
 
-  // Curtir post
-  likeForumPost: async (postId) => {
+  // Alterna curtida única e reversível por usuária (arrayUnion / arrayRemove)
+  toggleLikeForumPost: async (postId, uid, isCurrentlyLiked) => {
+    if (!uid) return;
+
     if (db) {
-      try {
-        const postRef = doc(db, 'forum_posts', postId);
-        await updateDoc(postRef, {
-          likes: increment(1)
-        });
-        return;
-      } catch (err) {
-        console.warn('Erro ao curtir post no Firestore:', err);
-      }
+      const postRef = doc(db, 'forum_posts', postId);
+      await updateDoc(postRef, {
+        likedBy: isCurrentlyLiked ? arrayRemove(uid) : arrayUnion(uid),
+        likes: increment(isCurrentlyLiked ? -1 : 1)
+      });
+      return;
     }
 
     // Fallback local
     const raw = localStorage.getItem(LOCAL_FORUM_KEY);
     if (!raw) return;
     const posts = JSON.parse(raw);
-    const updated = posts.map(p => p.id === postId ? { ...p, likes: (p.likes || 0) + 1 } : p);
+    const updated = posts.map(p => {
+      if (p.id !== postId) return p;
+      const currentLikedBy = Array.isArray(p.likedBy) ? p.likedBy : [];
+      const alreadyLiked = currentLikedBy.includes(uid);
+      if (alreadyLiked) {
+        return {
+          ...p,
+          likedBy: currentLikedBy.filter(id => id !== uid),
+          likes: Math.max(0, (p.likes ?? currentLikedBy.length) - 1)
+        };
+      }
+      return {
+        ...p,
+        likedBy: [...currentLikedBy, uid],
+        likes: (p.likes ?? currentLikedBy.length) + 1
+      };
+    });
     localStorage.setItem(LOCAL_FORUM_KEY, JSON.stringify(updated));
   }
 };

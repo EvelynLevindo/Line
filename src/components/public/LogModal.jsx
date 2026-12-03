@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useCycle } from '../../context/CycleContext';
+import React, { useState, useEffect } from 'react';
+import { useCycle, getLocalDateStr, normalizeFlow } from '../../context/CycleContext';
 import { X, Check, Droplets, Sparkles, Activity, FileText } from 'lucide-react';
 
 const MOODS = [
@@ -27,7 +27,7 @@ const FLOWS = [
 export default function LogModal({ isOpen, onClose, targetDate }) {
   const { logs, updateLog } = useCycle();
   
-  const dateStr = targetDate || new Date().toISOString().split('T')[0];
+  const dateStr = targetDate || getLocalDateStr();
   const currentLog = logs[dateStr] || {
     flow: 'none',
     mood: 'Calma',
@@ -35,10 +35,25 @@ export default function LogModal({ isOpen, onClose, targetDate }) {
     notes: ''
   };
 
-  const [flow, setFlow] = useState(currentLog.flow || 'none');
+  const [flow, setFlow] = useState(normalizeFlow(currentLog.flow));
   const [mood, setMood] = useState(currentLog.mood || 'Calma');
   const [symptoms, setSymptoms] = useState(currentLog.symptoms || []);
   const [notes, setNotes] = useState(currentLog.notes || '');
+
+  useEffect(() => {
+    if (isOpen) {
+      const latestLog = logs[dateStr] || {
+        flow: 'none',
+        mood: 'Calma',
+        symptoms: [],
+        notes: ''
+      };
+      setFlow(normalizeFlow(latestLog.flow));
+      setMood(latestLog.mood || 'Calma');
+      setSymptoms(latestLog.symptoms || []);
+      setNotes(latestLog.notes || '');
+    }
+  }, [isOpen, dateStr, logs]);
 
   if (!isOpen) return null;
 

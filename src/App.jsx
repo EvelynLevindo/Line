@@ -63,7 +63,7 @@ function AppContent() {
           activeLayer === 'public' ? 'pb-24' : 'pb-8'
         }`}>
           {activeLayer === 'public' ? (
-            /* --- CAMADA PÚBLICA (Saúde Feminina - Aura Ciclo) --- */
+            /* --- CAMADA PÚBLICA (Saúde Feminina - Line) --- */
             <>
               {publicTab === 'dashboard' && <DashboardTab />}
               {publicTab === 'calendar' && <CalendarTab />}

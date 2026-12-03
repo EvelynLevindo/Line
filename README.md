@@ -163,7 +163,7 @@ flowchart TD
     User["👤 Usuária"]
 
     %% Camada Pública (Line)
-    subgraph Camada_Publica ["Camada Pública • Lin)"]
+    subgraph Camada_Publica ["Camada Pública • Line"]
         UC01(["Autenticar-se / Criar Conta"])
         UC02(["Configurar Ciclo no Onboarding"])
         UC03(["Acompanhar Ciclo no Gráfico Clue"])
@@ -275,7 +275,7 @@ classDiagram
         +saveUserReminders(uid, items)
         +subscribeForumPosts(callback)
         +addForumPost(postData)
-        +likeForumPost(postId)
+        +toggleLikeForumPost(postId, uid, isCurrentlyLiked)
     }
 
     class ChatService {
@@ -358,6 +358,7 @@ erDiagram
         string title "Título da publicação"
         string content "Conteúdo do relato"
         number likes "Contador de acolhimentos"
+        array likedBy "Lista de UIDs das usuárias que curtiram"
         string createdAt "Data em formato ISO"
         timestamp serverTimestamp "Timestamp oficial do servidor"
     }
@@ -375,7 +376,7 @@ erDiagram
      - Contém o array `items` com os objetos `{ id, title, time, frequency, enabled, createdAt }`.
 2. **Coleção Pública `forum_posts/{postId}`:**
    - Publicações anônimas compartilhadas em tempo real entre todas as usuárias da plataforma.
-   - Cada post possui `{ author, title, content, likes, createdAt, serverTimestamp }`.
+   - Cada post possui `{ author, title, content, likes, likedBy, createdAt, serverTimestamp }`.
    - Ações de ocultar post são salvas **apenas no cliente** (`line_hidden_post_ids`), respeitando a preferência individual de visualização.
 
 ---
@@ -479,7 +480,7 @@ Para testar a experiência no celular (mobile real):
 
 ## 5. Manual da Usuária
 
-### 5.1. Camada Pública: Lin)
+### 5.1. Camada Pública: Line
 
 1. **Cadastro e Onboarding Inicial:**
    - Na primeira tela, selecione **"Cadastre-se"**, informe seu nome, e-mail e crie uma senha.
@@ -491,16 +492,16 @@ Para testar a experiência no celular (mobile real):
 
 2. **Aba Início (Dashboard com Gráfico Clue-Style):**
    - Visualize o mostrador circular interativo que destaca o dia atual do ciclo e a fase biológica em que você se encontra.
-   - Toque nos botões rápidos de **Humor** (🌸 Calma, ✨ Animada, 🥺 Sensível, 💭 Ansiosa) ou selecione seu **Fluxo Menstrual** (Nenhum, Leve, Médio, Intenso) para registrar dados do dia.
+   - Toque nos botões rápidos de **Humor** (Calma, Animada, Sensível, Ansiosa) ou selecione seu **Fluxo Menstrual** (Nenhum, Leve, Médio, Intenso) para registrar dados do dia.
    - Toque no botão **"+ Registro Diário"** para abrir o modal completo e anotar cólicas, inchaço, disposição e observações pessoais.
 
 3. **Aba Calendário (Sincronização em Tempo Real):**
    - Navegue pelos meses através das setas laterais.
    - **Legenda Visual Intuitiva:**
-     - 🔴 **Vermelho contínuo:** Dias com fluxo menstrual registrado pela usuária.
-     - ⚪ **Tracejado rosa:** Previsão dos próximos dias de menstruação com base na duração configurada.
-     - 🌸 **Rosa suave:** Janela fértil prevista.
-     - 🟣 **Borda destacada:** Pico estimado da ovulação.
+     - **Vermelho contínuo:** Dias com fluxo menstrual registrado pela usuária.
+     - **Tracejado rosa:** Previsão dos próximos dias de menstruação com base na duração configurada.
+     - **Rosa suave:** Janela fértil prevista.
+     - **Borda destacada:** Pico estimado da ovulação.
    - Toque em qualquer dia passado ou futuro para consultar ou editar registros.
 
 4. **Aba Lembretes (Notificações Reais):**
@@ -532,29 +533,29 @@ O acesso à rede de apoio é protegido por camuflagem discreta para que a vítim
 
 Na camada oculta, você dispõe de 5 abas principais acessíveis no menu superior:
 
-1. **💬 Chat IA & Apoio:**
+1. **Chat IA & Apoio:**
    - Converse anonimamente com a assistente virtual treinada na Lei Maria da Penha.
    - Esclareça dúvidas sobre medidas protetivas, acolhimento com filhos e tipos de violência.
    - Utilize as **Respostas Rápidas** sugeridas na parte inferior do chat para agilizar mensagens em momentos de tensão.
 
-2. **🗺️ Mapa Acolhimento:**
+2. **Mapa Acolhimento:**
    - O aplicativo solicita permissão de GPS e rastreia sua posição em tempo real (`watchPosition`).
    - Busca pontos reais num raio de 15 km: **Delegacias Especializadas da Mulher (DEAM)**, **CRAS/CREAS** e **Delegacias de Polícia**.
    - Toque no ponto desejado para ver o endereço, distância exata e traçar rotas seguras a pé ou de carro (via OSRM ou Google Maps externo).
    - Toque em **"Centralizar em mim"** sempre que precisar recentralizar o mapa.
    - *Caso não haja pontos em 15 km:* O mapa alerta com clareza e destaca botões diretos para discagem do **Ligue 180** e **190**.
 
-3. **👥 Fórum Anônimo:**
+3. **Fórum Anônimo:**
    - Veja desabafos e mensagens de apoio de outras mulheres em tempo real.
    - Altere seu **Apelido Anônimo** no topo da tela quando desejar.
    - Toque em **"Novo Relato"** para compartilhar sua história com total sigilo.
    - Use o ícone de olho riscado caso deseje ocultar postagens específicas no seu aparelho.
 
-4. **📶 SOS Sem Chip:**
+4. **SOS Sem Chip:**
    - Consulte o guia prático explicando como funciona a tecnologia de chamadas de emergência pela rede de qualquer operadora móvel mesmo sem chip (SIM) ou sem créditos.
    - Utilize o **Checklist Interativo de Fuga** para conferir itens vitais (documentos, chaves, remédios, dinheiro guardado) antes de sair de um ambiente hostil.
 
-5. **📖 Anuário & Direitos:**
+5. **Anuário & Direitos:**
    - Cartilha jurídica disponível offline detalhando os 5 tipos de violência doméstica (física, psicológica, sexual, patrimonial e moral).
    - Passo a passo completo de como solicitar Medidas Protetivas de Urgência (MPU) na delegacia sem custos e sem advogado.
 

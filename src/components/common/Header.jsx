@@ -48,7 +48,7 @@ export default function Header() {
                 {isHidden ? 'Apoio Line' : 'Line'}
               </span>
               <span className="text-[11px] font-medium text-[#5a4040] leading-none">
-                {isHidden ? 'Rede de Proteção' : `Aura Ciclo • ${getPublicSubtitle()}`}
+                {isHidden ? 'Rede de Proteção' : `Line • ${getPublicSubtitle()}`}
               </span>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useCycle } from '../../context/CycleContext';
+import { useCycle, hasActiveFlow, getFlowLabel } from '../../context/CycleContext';
 import LogModal from './LogModal';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Edit3, SunMedium } from 'lucide-react';
 
@@ -52,7 +52,7 @@ export default function CalendarTab() {
 
     const isToday = cellDate.getTime() === today.getTime();
     const cellLog = logs[cellDateStr];
-    const hasRegisteredFlow = cellLog && cellLog.flow && cellLog.flow !== 'none';
+    const hasRegisteredFlow = hasActiveFlow(cellLog?.flow);
 
     // Last period calculation
     const lastPeriodObj = new Date(cycleStats.lastPeriodDate + 'T00:00:00');
@@ -276,9 +276,9 @@ export default function CalendarTab() {
         <div className="flex flex-col gap-1.5 pt-1">
           <div className="flex items-center justify-between bg-[#fff0f2] rounded-xl px-3 py-2 text-xs">
             <span className="text-[#5a4040]">Fluxo Menstrual:</span>
-            <span className="font-bold text-[#2e131b] capitalize">
-              {selectedLog.flow && selectedLog.flow !== 'none'
-                ? selectedLog.flow
+            <span className="font-bold text-[#2e131b]">
+              {hasActiveFlow(selectedLog.flow)
+                ? getFlowLabel(selectedLog.flow)
                 : 'Nenhum sangramento'}
             </span>
           </div>

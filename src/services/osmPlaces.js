@@ -2,7 +2,7 @@
 // Não utiliza coordenadas fixas nem mock de cidades pré-definidas.
 // Opera estritamente com a localização fornecida pela usuária em tempo real.
 
-const APP_USER_AGENT = 'LineAuraCicloSaudeMulherApp/1.0 (https://github.com/line-aura; contato@line.app)';
+const APP_USER_AGENT = 'LineSaudeMulherApp/1.0 (https://github.com/line-app; contato@line.app)';
 
 /**
  * Cálculo de distância real via fórmula de Haversine em quilômetros

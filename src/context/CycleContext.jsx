@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { storage } from '../services/storage';
 import { dataService } from '../services/firebase';
@@ -6,29 +6,62 @@ import { notificationService } from '../services/notifications';
 
 const CycleContext = createContext(null);
 
+export const getLocalDateStr = (date = new Date()) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const normalizeFlow = (flow) => {
+  if (!flow || typeof flow !== 'string') return 'none';
+  const f = flow.trim().toLowerCase();
+  if (f === 'none' || f === 'nenhum' || f === '') return 'none';
+  if (f === 'light' || f === 'leve') return 'light';
+  if (f === 'medium' || f === 'médio' || f === 'medio') return 'medium';
+  if (f === 'heavy' || f === 'intenso') return 'heavy';
+  return 'none';
+};
+
+export const hasActiveFlow = (flow) => normalizeFlow(flow) !== 'none';
+
+export const getFlowLabel = (flow) => {
+  switch (normalizeFlow(flow)) {
+    case 'light': return 'Leve';
+    case 'medium': return 'Médio';
+    case 'heavy': return 'Intenso';
+    default: return 'Nenhum';
+  }
+};
+
 export function CycleProvider({ children }) {
   const { currentUser, userProfile } = useAuth();
   const uid = currentUser?.uid || 'guest';
 
   const [logs, setLogs] = useState({});
   const [reminders, setReminders] = useState([]);
+  const hydratedLogsUidRef = useRef(null);
+  const hydratedRemindersUidRef = useRef(null);
 
-  // Selected date on calendar (defaults to today)
-  const [selectedDate, setSelectedDate] = useState(() => {
-    return new Date().toISOString().split('T')[0];
-  });
+  // Selected date on calendar (defaults to local today)
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateStr());
 
   // Load user's data when currentUser changes
   useEffect(() => {
     let isMounted = true;
+    hydratedLogsUidRef.current = null;
+    hydratedRemindersUidRef.current = null;
+
     if (currentUser) {
       dataService.getUserCycleLogs(currentUser.uid).then(remoteLogs => {
         if (isMounted) {
+          hydratedLogsUidRef.current = currentUser.uid;
           setLogs(remoteLogs || storage.getCycleLogs(currentUser.uid));
         }
       });
       dataService.getUserReminders(currentUser.uid).then(remoteReminders => {
         if (isMounted) {
+          hydratedRemindersUidRef.current = currentUser.uid;
           setReminders(remoteReminders || storage.getReminders(currentUser.uid));
         }
       });
@@ -39,17 +72,17 @@ export function CycleProvider({ children }) {
     return () => { isMounted = false; };
   }, [currentUser]);
 
-  // Persist logs whenever changed
+  // Persist logs whenever changed (only after initial hydration for this user)
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && hydratedLogsUidRef.current === currentUser.uid) {
       storage.saveCycleLogs(logs, currentUser.uid);
       dataService.saveUserCycleLogs(currentUser.uid, logs);
     }
   }, [logs, currentUser]);
 
-  // Persist reminders whenever changed
+  // Persist reminders whenever changed (only after initial hydration for this user)
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && hydratedRemindersUidRef.current === currentUser.uid) {
       storage.saveReminders(reminders, currentUser.uid);
       dataService.saveUserReminders(currentUser.uid, reminders);
     }
@@ -69,16 +102,26 @@ export function CycleProvider({ children }) {
 
   // Calculate most recent period start date from logs or profile
   const effectiveLastPeriodDate = useMemo(() => {
-    // 1. Look for logged dates with menstrual flow
+    // 1. Look for logged dates with active menstrual flow (ignores 'none' / 'nenhum' / null)
     const periodDates = Object.entries(logs)
-      .filter(([_, log]) => log.flow && log.flow !== 'none')
+      .filter(([_, log]) => hasActiveFlow(log?.flow))
       .map(([dateStr]) => dateStr)
       .sort();
 
     if (periodDates.length > 0) {
       // Find the start of the latest continuous period block
-      const latest = periodDates[periodDates.length - 1];
-      return latest;
+      let startIdx = periodDates.length - 1;
+      while (startIdx > 0) {
+        const curr = new Date(periodDates[startIdx] + 'T00:00:00');
+        const prev = new Date(periodDates[startIdx - 1] + 'T00:00:00');
+        const diffDays = Math.round((curr.getTime() - prev.getTime()) / 86400000);
+        if (diffDays === 1) {
+          startIdx--;
+        } else {
+          break;
+        }
+      }
+      return periodDates[startIdx];
     }
 
     // 2. Fallback to onboarding last period date
@@ -88,7 +131,7 @@ export function CycleProvider({ children }) {
 
     // Default: 14 days ago if not yet onboarded
     const fallback = new Date(Date.now() - 14 * 86400000);
-    return fallback.toISOString().split('T')[0];
+    return getLocalDateStr(fallback);
   }, [logs, userProfile?.lastPeriodDate]);
 
   // Synchronized Cycle Statistics (Estilo Clue - shared by Dial & Calendar)
@@ -113,10 +156,10 @@ export function CycleProvider({ children }) {
     const fertileStart = Math.max(periodDuration + 1, ovulationDay - 4);
     const fertileEnd = Math.min(cycleLength, ovulationDay + 1);
 
-    // Today's log
-    const todayStr = today.toISOString().split('T')[0];
+    // Today's log (local date)
+    const todayStr = getLocalDateStr(today);
     const todayLog = logs[todayStr];
-    const hasTodayFlow = todayLog && todayLog.flow && todayLog.flow !== 'none';
+    const hasTodayFlow = hasActiveFlow(todayLog?.flow);
 
     // Determine current phase
     let phase = 'Fase Folicular';
@@ -161,6 +204,11 @@ export function CycleProvider({ children }) {
 
   // Log update for a specific date
   const updateLog = useCallback((dateStr, updates) => {
+    const normalizedUpdates = { ...updates };
+    if ('flow' in normalizedUpdates) {
+      normalizedUpdates.flow = normalizeFlow(normalizedUpdates.flow);
+    }
+
     setLogs(prev => {
       const existing = prev[dateStr] || {
         date: dateStr,
@@ -173,7 +221,7 @@ export function CycleProvider({ children }) {
         ...prev,
         [dateStr]: {
           ...existing,
-          ...updates
+          ...normalizedUpdates
         }
       };
     });
@@ -208,9 +256,9 @@ export function CycleProvider({ children }) {
     updateLog(dateStr, { mood });
   }, [updateLog]);
 
-  // Quick set flow
+  // Quick set flow (accepts 'none', 'nenhum', null, 'light', 'medium', 'heavy', etc.)
   const setFlow = useCallback((dateStr, flow) => {
-    updateLog(dateStr, { flow });
+    updateLog(dateStr, { flow: normalizeFlow(flow) });
   }, [updateLog]);
 
   // Reminders Management

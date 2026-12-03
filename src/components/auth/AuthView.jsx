@@ -67,7 +67,7 @@ export default function AuthView() {
           </div>
           <h1 className="text-2xl font-bold text-[#7e001d] tracking-tight">Line</h1>
           <p className="text-xs text-[#5a4040] mt-1 font-medium">
-            Aura Ciclo • Saúde Feminina Segura & Privada
+            Line • Saúde Feminina Segura & Privada
           </p>
         </div>
 

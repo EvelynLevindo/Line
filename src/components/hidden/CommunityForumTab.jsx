@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { dataService } from '../../services/firebase';
 import { storage } from '../../services/storage';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { 
   Users, 
   MessageCircle, 
@@ -15,6 +16,8 @@ import {
 
 export default function CommunityForumTab() {
   const { showToast } = useApp();
+  const { currentUser } = useAuth();
+  const uid = currentUser?.uid;
 
   const [posts, setPosts] = useState([]);
   const [hiddenIds, setHiddenIds] = useState(() => storage.getHiddenPostIds());
@@ -26,6 +29,7 @@ export default function CommunityForumTab() {
   const [postTitle, setPostTitle] = useState('');
   const [postContent, setPostContent] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const likingIdsRef = useRef(new Set());
 
   // Subscribe to real-time shared Firestore forum posts
   useEffect(() => {
@@ -46,12 +50,44 @@ export default function CommunityForumTab() {
     } catch {}
   };
 
-  // Toggle Like in Firestore
-  const handleLike = async (postId) => {
+  // Toggle unique & reversible Like with optimistic UI synced with Firestore
+  const handleLike = async (post) => {
+    if (!uid || likingIdsRef.current.has(post.id)) return;
+
+    const currentLikedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+    const isCurrentlyLiked = currentLikedBy.includes(uid);
+    const previousPosts = posts;
+
+    // Optimistic UI update
+    likingIdsRef.current.add(post.id);
+    setPosts(prev =>
+      prev.map(p => {
+        if (p.id !== post.id) return p;
+        const baseLikedBy = Array.isArray(p.likedBy) ? p.likedBy : [];
+        const baseLikes = typeof p.likes === 'number' ? p.likes : baseLikedBy.length;
+        if (isCurrentlyLiked) {
+          return {
+            ...p,
+            likedBy: baseLikedBy.filter(id => id !== uid),
+            likes: Math.max(0, baseLikes - 1)
+          };
+        }
+        return {
+          ...p,
+          likedBy: baseLikedBy.includes(uid) ? baseLikedBy : [...baseLikedBy, uid],
+          likes: baseLikes + 1
+        };
+      })
+    );
+
     try {
-      await dataService.likeForumPost(postId);
+      await dataService.toggleLikeForumPost(post.id, uid, isCurrentlyLiked);
     } catch (e) {
-      console.warn('Erro ao curtir:', e);
+      console.warn('Erro ao alternar curtida:', e);
+      setPosts(previousPosts);
+      showToast('Não foi possível atualizar sua curtida.');
+    } finally {
+      likingIdsRef.current.delete(post.id);
     }
   };
 
@@ -184,13 +220,27 @@ export default function CommunityForumTab() {
 
                 {/* Footer action: Likes */}
                 <div className="flex items-center justify-between pt-2 border-t border-[#ffe8ec] text-xs">
-                  <button
-                    onClick={() => handleLike(post.id)}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-[#5a4040] hover:bg-[#fff0f2] active:scale-95 transition-all"
-                  >
-                    <Heart className="w-3.5 h-3.5 text-rose-600" />
-                    <span>{post.likes || 0} acolhimentos</span>
-                  </button>
+                  {(() => {
+                    const likedBy = Array.isArray(post.likedBy) ? post.likedBy : [];
+                    const isLiked = uid ? likedBy.includes(uid) : false;
+                    const likesCount = Math.max(0, post.likes ?? likedBy.length);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleLike(post)}
+                        aria-pressed={isLiked}
+                        title={isLiked ? 'Remover curtida' : 'Curtir relato'}
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-[#5a4040] hover:bg-[#fff0f2] active:scale-95 transition-all"
+                      >
+                        <Heart
+                          className={`w-3.5 h-3.5 transition-colors ${
+                            isLiked ? 'fill-red-500 text-red-500' : 'text-rose-600'
+                          }`}
+                        />
+                        <span>{likesCount} acolhimentos</span>
+                      </button>
+                    );
+                  })()}
 
                   <span className="text-[10px] text-[#8e7070]">
                     Compartilhado anonimamente
