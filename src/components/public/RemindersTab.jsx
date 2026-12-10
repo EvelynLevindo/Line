@@ -31,9 +31,11 @@ export default function RemindersTab() {
   const clickTimeoutRef = useRef(null);
   const holdIntervalRef = useRef(null);
 
-  // Monitor notification permission
+  // Monitor notification permission (async for native Capacitor + sync on web)
   useEffect(() => {
-    setNotifPermission(notificationService.getPermission());
+    notificationService.checkPermissionAsync().then(perm => {
+      setNotifPermission(perm);
+    });
   }, []);
 
   const handleRequestPermission = async () => {
@@ -41,11 +43,12 @@ export default function RemindersTab() {
     setNotifPermission(perm);
     if (perm === 'granted') {
       showToast('Permissão de notificações concedida com sucesso! 🔔');
+      notificationService.syncScheduledReminders(reminders);
       notificationService.sendNotification('Line 🌸: Notificações Ativadas', {
         body: 'Você receberá seus lembretes de bem-estar e saúde no horário agendado.'
       });
     } else if (perm === 'denied') {
-      showToast('Notificações bloqueadas no navegador. Ative nas permissões do site.');
+      showToast('Notificações bloqueadas no dispositivo. Ative nas configurações do app.');
     }
   };
 

@@ -59,8 +59,8 @@ function AppContent() {
         <Header />
 
         {/* Main Content Canvas */}
-        <main className={`flex-1 flex flex-col relative w-full px-4 pt-20 ${
-          activeLayer === 'public' ? 'pb-24' : 'pb-8'
+        <main className={`flex-1 flex flex-col relative w-full px-4 pt-main-safe ${
+          activeLayer === 'public' ? 'pb-main-public-safe' : 'pb-main-hidden-safe'
         }`}>
           {activeLayer === 'public' ? (
             /* --- CAMADA PÚBLICA (Saúde Feminina - Line) --- */

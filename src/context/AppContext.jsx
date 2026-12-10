@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { storage } from '../services/storage';
 
 const AppContext = createContext(null);
@@ -11,6 +13,16 @@ export function AppProvider({ children }) {
   
   // Discreet feedback notification (e.g. "Ambiente seguro & sincronizado")
   const [toastMessage, setToastMessage] = useState(null);
+
+  // Refs para acesso instantâneo no listener nativo do botão Voltar do Android
+  const activeLayerRef = useRef(activeLayer);
+  const publicTabRef = useRef(publicTab);
+  useEffect(() => {
+    activeLayerRef.current = activeLayer;
+  }, [activeLayer]);
+  useEffect(() => {
+    publicTabRef.current = publicTab;
+  }, [publicTab]);
 
   const showToast = useCallback((msg, durationMs = 2500) => {
     setToastMessage(msg);
@@ -49,6 +61,43 @@ export function AppProvider({ children }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeLayer, quickEscape]);
+
+  // Android Native Hardware/Gesture Back Button Listener (@capacitor/app)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let isDisposed = false;
+    let listenerHandle = null;
+
+    CapacitorApp.addListener('backButton', () => {
+      if (activeLayerRef.current === 'hidden') {
+        // Aciona Saída Rápida imediatamente para voltar ao calendário público
+        quickEscape(false);
+        return;
+      }
+
+      if (publicTabRef.current !== 'dashboard') {
+        setPublicTab('dashboard');
+        return;
+      }
+
+      // Na tela inicial pública, minimiza o app com segurança
+      CapacitorApp.minimizeApp().catch(() => {});
+    }).then((handle) => {
+      if (isDisposed) {
+        handle.remove();
+      } else {
+        listenerHandle = handle;
+      }
+    });
+
+    return () => {
+      isDisposed = true;
+      if (listenerHandle) {
+        listenerHandle.remove();
+      }
+    };
+  }, [quickEscape]);
 
   return (
     <AppContext.Provider

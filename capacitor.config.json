@@ -1,0 +1,8 @@
+{
+  "appId": "com.line.app",
+  "appName": "Line",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

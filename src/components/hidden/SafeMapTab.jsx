@@ -8,6 +8,7 @@ import {
   calculateDistanceKm 
 } from '../../services/osmPlaces';
 import { osrmService } from '../../services/osrm';
+import { geolocationService } from '../../services/geolocation';
 import { useApp } from '../../context/AppContext';
 import { 
   Navigation, 
@@ -111,17 +112,11 @@ export default function SafeMapTab() {
   const [mapCenterTarget, setMapCenterTarget] = useState(null);
   const firstCenterDoneRef = useRef(false);
 
-  // 1. REAL-TIME GEOLOCATION WATCH (watchPosition)
+  // 1. REAL-TIME GEOLOCATION WATCH (Native Capacitor GPS + Web watchPosition fallback)
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setGpsStatus('error');
-      setGpsErrorMessage('Geolocalização não é suportada por este navegador.');
-      return;
-    }
-
     setGpsStatus('requesting');
 
-    const watchId = navigator.geolocation.watchPosition(
+    const stopWatch = geolocationService.watchCurrentPosition(
       (position) => {
         const lat = position.coords.latitude;
         const lon = position.coords.longitude;
@@ -139,13 +134,10 @@ export default function SafeMapTab() {
       },
       (err) => {
         console.warn('Geolocation watch error:', err);
-        if (err.code === 1) { // PERMISSION_DENIED
-          setGpsStatus('denied');
-          setGpsErrorMessage('Permissão de localização foi recusada. Você pode digitar sua cidade ou bairro abaixo.');
-        } else {
-          setGpsStatus('error');
-          setGpsErrorMessage('Não foi possível obter sinal de GPS no momento. Você pode digitar sua cidade ou bairro abaixo.');
-        }
+        setGpsStatus(err.code === 1 ? 'denied' : 'error');
+        setGpsErrorMessage(
+          err.message || 'Não foi possível obter sinal de GPS no momento. Você pode digitar sua cidade ou bairro abaixo.'
+        );
       },
       {
         enableHighAccuracy: true,
@@ -155,7 +147,7 @@ export default function SafeMapTab() {
     );
 
     return () => {
-      navigator.geolocation.clearWatch(watchId);
+      stopWatch();
     };
   }, []);
 

@@ -16,14 +16,27 @@
   body {
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 16px);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
   }
   
   .pt-safe {
     padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .pt-main-safe {
+    padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+  }
+
+  .pb-main-public-safe {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pb-main-hidden-safe {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

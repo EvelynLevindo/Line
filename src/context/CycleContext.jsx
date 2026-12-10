@@ -80,11 +80,12 @@ export function CycleProvider({ children }) {
     }
   }, [logs, currentUser]);
 
-  // Persist reminders whenever changed (only after initial hydration for this user)
+  // Persist reminders whenever changed & sync native scheduled notifications
   useEffect(() => {
     if (currentUser && hydratedRemindersUidRef.current === currentUser.uid) {
       storage.saveReminders(reminders, currentUser.uid);
       dataService.saveUserReminders(currentUser.uid, reminders);
+      notificationService.syncScheduledReminders(reminders);
     }
   }, [reminders, currentUser]);
 

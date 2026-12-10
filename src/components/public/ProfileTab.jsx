@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useCycle } from '../../context/CycleContext';
 import { useApp } from '../../context/AppContext';
@@ -27,6 +27,11 @@ export default function ProfileTab() {
   const [periodDuration, setPeriodDuration] = useState(userProfile?.periodDuration || 5);
   const [lastPeriodDate, setLastPeriodDate] = useState(userProfile?.lastPeriodDate || '');
   const [isSaving, setIsSaving] = useState(false);
+  const [notifStatus, setNotifStatus] = useState(() => notificationService.getPermission());
+
+  useEffect(() => {
+    notificationService.checkPermissionAsync().then(setNotifStatus);
+  }, []);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -53,13 +58,14 @@ export default function ProfileTab() {
 
   const handleTestNotification = async () => {
     const perm = await notificationService.requestPermission();
+    setNotifStatus(perm);
     if (perm === 'granted') {
-      notificationService.sendNotification('Line 🌸: Teste de Notificação', {
+      await notificationService.sendNotification('Line 🌸: Teste de Notificação', {
         body: 'Suas notificações estão configuradas e funcionando perfeitamente!'
       });
       showToast('Notificação de teste enviada!');
     } else {
-      showToast('Permissão de notificação negada no navegador.');
+      showToast('Permissão de notificação negada no dispositivo.');
     }
   };
 
@@ -177,8 +183,8 @@ export default function ProfileTab() {
 
         <div className="flex items-center justify-between py-1">
           <div className="flex flex-col">
-            <span className="text-xs font-bold text-[#2e131b]">Notificações do Navegador</span>
-            <span className="text-[11px] text-[#5a4040]">Status: {notificationService.getPermission()}</span>
+            <span className="text-xs font-bold text-[#2e131b]">Notificações do Dispositivo</span>
+            <span className="text-[11px] text-[#5a4040]">Status: {notifStatus}</span>
           </div>
           <button
             onClick={handleTestNotification}

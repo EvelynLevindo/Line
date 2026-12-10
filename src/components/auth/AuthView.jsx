@@ -58,7 +58,7 @@ export default function AuthView() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#fff8f7] flex flex-col justify-center items-center px-4 py-8 selection:bg-[#fe6a7b]/30">
+    <div className="w-full min-h-screen bg-[#fff8f7] flex flex-col justify-center items-center px-4 py-8 pt-safe pb-safe selection:bg-[#fe6a7b]/30">
       <div className="w-full max-w-[400px] bg-white rounded-3xl p-6 shadow-xl border border-[#ffe8ec] flex flex-col gap-6">
         {/* App Logo & Header */}
         <div className="flex flex-col items-center text-center">
